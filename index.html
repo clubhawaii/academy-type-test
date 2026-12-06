@@ -13,7 +13,7 @@ const RECIPE_BOOK_URL = 'guide.html';
 const SHEET_URL = '';
 const PRIVACY_RETENTION = '수집일로부터 1년 (삭제를 요청하시면 지체 없이 파기)';
 const CONSENT_VERSION = '2026-12-06';
-const DEMO_GATE = new URLSearchParams(location.search).has('demo');
+const DEMO_GATE = new URLSearchParams(location.search).has('demo');   // 미리보기: 입력 화면만 보이고 응답·방문 모두 저장 안 함
 const GATE_ON = !!SHEET_URL || DEMO_GATE;
 // 미니앱 공개 소개 페이지 = www.clubhawaii.co.kr/mini/{앱키} (원장님이 로그인하면 거기서 바로 켜고 씀).
 // 앱키는 미니앱 카탈로그(miniapps.clubhawaii.co.kr/catalog/apps) 기준. 없는 앱은 '시연' 안내가 뜬다.
@@ -172,23 +172,41 @@ function normPhone(v){
  return d.startsWith('02')?d.replace(/^(02)(\d{3,4})(\d{4})$/,'$1-$2-$3'):d.replace(/^(0\d{2})(\d{3,4})(\d{4})$/,'$1-$2-$3');
 }
 function answerLabel(key){const q=questions.find(x=>x.key===key);const o=q&&q.options.find(([v])=>v===answers[key]);return o?o[1]:''}
+function rid(){return crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2)}
+function deviceName(){return /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent)?'모바일':'PC'}
+function browserName(){const u=navigator.userAgent;return /KAKAOTALK/i.test(u)?'카카오톡':/NAVER\(inapp/i.test(u)?'네이버앱':/Instagram/i.test(u)?'인스타그램':/FBAN|FBAV/i.test(u)?'페이스북':/ Line\//i.test(u)?'라인':/SamsungBrowser/i.test(u)?'삼성 인터넷':/Whale/i.test(u)?'웨일':/Edg\//i.test(u)?'엣지':/CriOS|Chrome/i.test(u)?'크롬':/Safari/i.test(u)?'사파리':'기타'}
+function utm(){const p=new URLSearchParams(location.search);return {source:p.get('utm_source')||'',medium:p.get('utm_medium')||'',campaign:p.get('utm_campaign')||''}}
+// 접속 기록 — 페이지를 열면 「방문」 시트에 한 줄. 같은 탭에서 새로고침한 건 다시 쓰지 않는다.
+// 이름·연락처 같은 개인정보는 보내지 않는다. 방문자 ID는 이 브라우저에만 저장되는 임의의 값(첫 방문·재방문 구분용).
+function logVisit(){
+ if(!SHEET_URL||DEMO_GATE||navigator.webdriver)return;
+ try{
+  if(sessionStorage.getItem('aty-visit'))return;
+  const visitId=rid();sessionStorage.setItem('aty-visit',visitId);
+  let visitor=localStorage.getItem('aty-vid');const first=!visitor;if(first){visitor=rid();localStorage.setItem('aty-vid',visitor)}
+  const count=+(localStorage.getItem('aty-vn')||0)+1;localStorage.setItem('aty-vn',String(count));
+  const body=JSON.stringify({type:'visit',page:'매출 유형 테스트',visitId,visitor,first,count,...utm(),referrer:document.referrer||'',device:deviceName(),browser:browserName()});
+  if(!(navigator.sendBeacon&&navigator.sendBeacon(SHEET_URL,new Blob([body],{type:'text/plain;charset=utf-8'}))))
+   fetch(SHEET_URL,{method:'POST',mode:'no-cors',keepalive:true,headers:{'Content-Type':'text/plain;charset=utf-8'},body}).catch(()=>{});
+ }catch(e){}
+}
 function buildRecord(academy,phone){
- const p=new URLSearchParams(location.search);
+ const u=utm();
  return {
-  id:(crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2)),
+  id:rid(),
   academy,phone,agree:true,consentVersion:CONSENT_VERSION,
   answers:Object.fromEntries(questions.map(q=>[q.key,answerLabel(q.key)])),
   type1:TYPE[ranking[0]].name,type2:TYPE[ranking[1]].name,
   scores:[1,2,3,4,5].map(k=>TYPE[k].name+' '+scored.sc[k]).join(' · '),
   apps:appPlan(ranking[0]).map(a=>a.name),
-  source:p.get('utm_source')||'',medium:p.get('utm_medium')||'',campaign:p.get('utm_campaign')||'',
-  referrer:document.referrer||'',device:/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent)?'모바일':'PC',
+  source:u.source,medium:u.medium,campaign:u.campaign,
+  referrer:document.referrer||'',device:deviceName(),browser:browserName(),
   website:el('fWebsite').value
  };
 }
 // 저장: 두 번까지 시도(같은 id라 중복 저장되지 않음). 끝내 실패해도 결과는 보여 준다.
 async function saveResponse(data){
- if(!SHEET_URL)return {ok:true,demo:true};
+ if(!SHEET_URL||DEMO_GATE)return {ok:true,demo:true};
  let last;
  for(let i=0;i<2;i++){
   const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),12000);
@@ -231,4 +249,5 @@ function notify(msg){el('toast').textContent=msg;el('toast').style.display='bloc
 function book(anchor){if(!RECIPE_BOOK_URL){el('bookNotice').classList.remove('hide');el('bookNotice').scrollIntoView({behavior:'smooth',block:'nearest'});return}window.open(RECIPE_BOOK_URL+(anchor?'#'+anchor:''),'_blank','noopener,noreferrer')}
 el('start').onclick=()=>{answers={};idx=0;render()};el('back').onclick=()=>{idx=Math.max(0,idx-1);render()};el('restart').onclick=()=>{answers={};idx=0;show('intro')};el('book').onclick=()=>book(RECIPE_ANCHOR[ranking[0]]);el('allBook').onclick=()=>book('');el('share').onclick=async()=>{let txt=`우리 학원 매출 유형 테스트 결과: ${TYPE[ranking[0]].name}\n원장님도 학원 운영에 필요한 레시피를 찾아보세요.\n${location.href.split('#')[0]}`;if(navigator.share){try{await navigator.share({title:'우리 학원 매출 유형 테스트',text:txt});return}catch(e){}}try{await navigator.clipboard.writeText(txt);notify('결과와 테스트 링크를 복사했어요')}catch(e){notify('웹에 게시한 뒤 결과 공유 기능을 사용할 수 있어요')}};
 el('gateForm').onsubmit=submitGate;el('gateBack').onclick=()=>{idx=questions.length-1;render()};el('retention').textContent=PRIVACY_RETENTION;el('gateNote').classList.toggle('hide',!GATE_ON);el('fPhone').onblur=()=>{const p=normPhone(el('fPhone').value);if(p)el('fPhone').value=p};
+logVisit();
 </script></body></html>
