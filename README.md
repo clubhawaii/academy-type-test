@@ -7,6 +7,9 @@
 | `index.html` | 우리 학원 매출 유형 테스트 (8문항 · 5유형) | https://clubhawaii.github.io/academy-type-test/ |
 | `guide.html` | 우리 학원 맞춤 미니앱 가이드 (A4 인쇄용, 레시피 1~5). 글꼴 Pretendard는 jsDelivr에서 불러온다 | https://clubhawaii.github.io/academy-type-test/guide.html |
 | `apps-script/Code.gs` | 방문·응답을 구글 시트에 저장하는 스크립트 | (구글 시트에 붙여 넣어 씀) |
+| `og-image.png` | 링크 미리보기 썸네일 1200×600 (원본 2576×1288을 줄임). 테스트·가이드·결과 공유 링크 모두 이 이미지 | https://clubhawaii.github.io/academy-type-test/og-image.png |
+
+썸네일을 바꾸면 카카오톡은 예전 미리보기를 한동안 기억한다. [카카오 공유 디버거](https://developers.kakao.com/tool/debugger/sharing)에 주소를 넣고 「캐시 초기화」를 누르면 바로 바뀐다.
 
 - 배포 = `main` 브랜치에 push.
 - 테스트 결과의 "레시피 N 자세히 보기"는 `guide.html#recipe-N` 으로 연결된다.
