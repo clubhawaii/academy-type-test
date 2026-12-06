@@ -10,7 +10,7 @@ var TZ = 'Asia/Seoul';
 // 칸 순서는 시트에서 바꿔도 된다(제목으로 찾아 넣음). 제목 글자는 바꾸지 않는다.
 var RESP = {
   name: '응답',
-  headers: ['접수일시', '학원명', '연락처', '결과 유형', '2순위 유형',
+  headers: ['접수일시', '학원명', '연락처', '연락 수신 동의', '결과 유형', '2순위 유형',
     '지도 학생', '상담·안내 담당', '시간을 많이 쓰는 일', '신규 학부모 흐름', '입시 질문 빈도', '미니앱 사용 경험', '이번 달 우선순위', '이번 주 실행 시간',
     '추천 미니앱', '유형 점수', '유입 경로', '매체', '캠페인', '이전 페이지', '기기', '브라우저', '동의 문구 버전', '응답 ID', '상담 상태', '메모'],
   text: ['연락처'], time: '접수일시', status: '상담 상태'
@@ -119,14 +119,15 @@ function response_(d) {
   try {
     if (id && cache.get('id:' + id)) return { ok: true, dup: true };
     var a = d.answers || {};
+    var mkt = d.marketing === true;   // (선택) 미니앱 활용 안내·상담 연락 수신 동의 — 미동의면 연락하지 않는다
     var v = {
-      '접수일시': new Date(), '학원명': academy, '연락처': phone,
+      '접수일시': new Date(), '학원명': academy, '연락처': phone, '연락 수신 동의': mkt ? '동의' : '미동의',
       '결과 유형': text_(d.type1, 30), '2순위 유형': text_(d.type2, 30),
       '추천 미니앱': (Array.isArray(d.apps) ? d.apps : []).slice(0, 5).map(function (x) { return text_(x, 80); }).join('\n'),
       '유형 점수': text_(d.scores, 200),
       '유입 경로': text_(d.source, 60), '매체': text_(d.medium, 60), '캠페인': text_(d.campaign, 100),
       '이전 페이지': text_(d.referrer, 300), '기기': text_(d.device, 10), '브라우저': text_(d.browser, 20),
-      '동의 문구 버전': text_(d.consentVersion, 20), '응답 ID': id, '상담 상태': STATUS[0]
+      '동의 문구 버전': text_(d.consentVersion, 20), '응답 ID': id, '상담 상태': mkt ? STATUS[0] : STATUS[3]
     };
     Object.keys(Q_COLS).forEach(function (k) { v[Q_COLS[k]] = text_(a[k], 80); });
     append_(RESP, v);
